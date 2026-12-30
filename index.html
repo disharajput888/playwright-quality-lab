@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relay | Support Desk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#18283b;font:16px system-ui,sans-serif}header{background:#193b4a;color:white;padding:28px max(6vw,24px)}header h1{margin:0;font-size:30px}header p{margin:6px 0 0;color:#c9dadd}main{max-width:1050px;margin:40px auto;padding:0 20px;display:grid;grid-template-columns: minmax(240px,1fr) 2fr;gap:24px}section{background:white;border:1px solid #d9e2e7;border-radius:14px;padding:24px}h2{font-size:20px;margin:0 0 24px}label{display:block;font-weight:600;margin-bottom:6px}input,select,button{font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #a5b8c3}input,select{width:100%;margin-bottom:18px}button{background:#12665e;color:white;border:0;cursor:pointer;font-weight:600}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e0a035;outline-offset:2px}ul{list-style:none;padding:0;margin:0}li{border-top:1px solid #e0e7eb;padding:15px 0}li strong{display:block}li span{display:block;margin:6px 0;color:#536676;font-size:14px}li button{font-size:13px}#message{min-height:22px;color:#854226;font-size:14px}#empty{color:#536676}@media(max-width:650px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Relay Support Desk</h1><p>Track requests from open to resolved.</p></header>
+<main>
+<section><h2>New ticket</h2><form id="form" novalidate><label for="title">Ticket title</label><input id="title" name="title" maxlength="100" placeholder="Describe the issue"><label for="priority">Priority</label><select id="priority"><option>Low</option><option selected>Medium</option><option>High</option></select><button type="submit">Create ticket</button><p id="message" role="status"></p></form></section>
+<section><h2>Tickets</h2><label for="filter">Filter by status</label><select id="filter"><option>All</option><option>Open</option><option>Resolved</option></select><p id="empty">No tickets to display.</p><ul id="tickets" aria-label="Tickets"></ul></section>
+</main>
+<script>
+const el=(id)=>document.getElementById(id);
+async function render(){
+ const response=await fetch('/api/tickets');
+ const tickets=await response.json();
+ const filter=el('filter').value;
+ const visible=tickets.filter(t=>filter==='All'||t.status===filter);
+ el('tickets').replaceChildren();
+ el('empty').hidden=visible.length>0;
+ for(const t of visible){
+  const row=document.createElement('li');row.dataset.testid='ticket';
+  const title=document.createElement('strong');title.textContent=t.title;
+  const meta=document.createElement('span');meta.textContent=t.priority+' · '+t.status;
+  const action=document.createElement('button');action.textContent=t.status==='Open'?'Resolve':'Reopen';
+  action.onclick=async()=>{const r=await fetch('/api/tickets/'+t.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:t.status==='Open'?'Resolved':'Open'})});if(r.ok)await render();else el('message').textContent='Unable to update ticket.';};
+  row.append(title,meta,action);el('tickets').append(row);
+ }
+}
+el('form').addEventListener('submit',async(e)=>{
+ e.preventDefault();
+ const r=await fetch('/api/tickets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:el('title').value,priority:el('priority').value})});
+ const data=await r.json();el('message').textContent=r.ok?'Ticket created.':data.error;
+ if(r.ok){el('title').value='';await render();}
+});
+el('filter').addEventListener('change',render);
+render();
+</script>
+</body></html>
